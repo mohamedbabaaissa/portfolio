@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
+import { LoadError, Loading } from '../components.jsx';
 import { ADMIN_BASE } from '../config';
 
 export default function Login() {
-  const { status, login } = useAuth();
+  const { status, error: checkError, check, login } = useAuth();
   const navigate = useNavigate();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -15,7 +16,9 @@ export default function Login() {
     document.title = 'Portfolio admin';
   }, []);
 
-  if (status === 'in') return <Navigate to={`${ADMIN_BASE}/overview`} replace />;
+  if (status === 'loading') return <Loading className="adm adm-loading" />;
+  if (status === 'error') return <LoadError className="adm adm-loading" message={checkError} onRetry={check} />;
+  if (status === 'in' || status === 'expired') return <Navigate to={`${ADMIN_BASE}/overview`} replace />;
 
   const submit = async (e) => {
     e.preventDefault();

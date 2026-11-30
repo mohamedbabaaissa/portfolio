@@ -6,8 +6,9 @@ import {
   faDollarSign,
   faPlus,
 } from "@fortawesome/free-solid-svg-icons";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
+import { Img, LoadError, Loading, useOnline } from "../components.jsx";
 import { COPY, SKILLS } from "../config";
 import { useReveal, useScrolled } from "../motion";
 
@@ -48,12 +49,20 @@ export default function Portfolio() {
   const rootRef = useRef(null);
   const scrolled = useScrolled();
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setState({ status: "loading" });
     api
       .public()
       .then((data) => setState({ status: "ready", ...data }))
-      .catch(() => setState({ status: "error" }));
+      .catch((e) => setState({ status: "error", message: e.message }));
   }, []);
+
+  useEffect(load, [load]);
+  useOnline(
+    useCallback(() => {
+      if (state.status === "error") load();
+    }, [state.status, load]),
+  );
 
   // Title and description shown in Google results and when the link is shared.
   useEffect(() => {
@@ -73,12 +82,14 @@ export default function Portfolio() {
   useReveal(rootRef, [state.status, state.projects?.length]);
 
   if (state.status === "loading")
-    return <div className="pub pub-status">Loading…</div>;
+    return <Loading className="pub pub-status" />;
   if (state.status === "error") {
     return (
-      <div className="pub pub-status">
-        The site could not load. Refresh the page to try again.
-      </div>
+      <LoadError
+        className="pub pub-status"
+        message={`The site could not load. ${state.message}`}
+        onRetry={load}
+      />
     );
   }
 
@@ -133,7 +144,7 @@ export default function Portfolio() {
           <div className="hero-visual reveal" style={{ "--d": "120ms" }}>
             <div className={`hero-card${profile.photo ? " has-photo" : ""}`}>
               {profile.photo && (
-                <img
+                <Img
                   className="hero-photo"
                   src={profile.photo}
                   alt={profile.name}
@@ -212,7 +223,7 @@ export default function Portfolio() {
                 >
                   <div className="card-media">
                     {p.image ? (
-                      <img
+                      <Img
                         src={p.image}
                         alt={`${p.title} screenshot`}
                         loading="lazy"

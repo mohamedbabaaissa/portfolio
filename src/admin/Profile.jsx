@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, checkImage } from '../api';
+import { Img, LoadError, Loading } from '../components.jsx';
 import { useAdminData, useObjectUrl } from '../hooks';
 
 const empty = { name: '', title: '', bio: '', email: '', github: '', linkedin: '' };
@@ -13,14 +14,19 @@ export default function Profile() {
   const fileInput = useRef(null);
   const preview = useObjectUrl(photo);
 
+  const seeded = useRef(false);
+
+  // Fill the form once. Later refreshes must not overwrite what is being typed.
   useEffect(() => {
-    if (!data) return;
+    if (!data || seeded.current) return;
+    seeded.current = true;
     const { photo: _photo, ...fields } = data.profile;
     setForm({ ...empty, ...fields });
   }, [data]);
 
-  if (error) return <p className="note err">{error}</p>;
-  if (!data) return <p className="note">Loading…</p>;
+  if (!data) {
+    return error ? <LoadError className="note err" message={error} onRetry={reload} /> : <Loading className="note" />;
+  }
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const shownPhoto = preview || data.profile.photo;
@@ -66,14 +72,16 @@ export default function Profile() {
         </div>
       </div>
 
+      {error && <LoadError className="note err" message={error} onRetry={reload} />}
+
       <div className="grid profile-grid">
         <section className="card">
           <h2>Photo</h2>
           <div className="avatar">
-            {shownPhoto ? <img src={shownPhoto} alt="Your profile" /> : <span>{(form.name || 'Y').charAt(0).toUpperCase()}</span>}
+            {shownPhoto ? <Img src={shownPhoto} alt="Your profile" /> : <span>{(form.name || 'Y').charAt(0).toUpperCase()}</span>}
           </div>
           <div className="center">
-            <button className="btn" type="button" onClick={() => fileInput.current.click()}>
+            <button className="btn" type="button" disabled={busy} onClick={() => fileInput.current.click()}>
               Upload new photo
             </button>
             <input
@@ -89,6 +97,7 @@ export default function Profile() {
 
         <form className="card" onSubmit={save}>
           <h2>Your info</h2>
+          <fieldset className="plain" disabled={busy}>
           <div className="form-grid two">
             <div className="field">
               <label htmlFor="name">Name</label>
@@ -129,6 +138,7 @@ export default function Profile() {
               />
             </div>
           </div>
+          </fieldset>
           <div className="buttons">
             <button className="btn btn-primary" type="submit" disabled={busy}>
               {busy ? 'Saving…' : 'Save info'}

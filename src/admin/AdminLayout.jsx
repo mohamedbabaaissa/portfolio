@@ -9,7 +9,9 @@ import {
 import { useEffect } from 'react';
 import { Navigate, NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
+import { LoadError, Loading } from '../components.jsx';
 import { ADMIN_BASE } from '../config';
+import ReLogin from './ReLogin.jsx';
 
 const links = [
   { to: `${ADMIN_BASE}/overview`, label: 'Overview', icon: faTableCellsLarge },
@@ -18,17 +20,21 @@ const links = [
 ];
 
 export default function AdminLayout() {
-  const { status, logout } = useAuth();
+  const { status, error, check, logout } = useAuth();
 
   useEffect(() => {
     document.title = 'Portfolio admin';
   }, []);
 
-  if (status === 'loading') return <div className="adm adm-loading">Loading…</div>;
+  if (status === 'loading') return <Loading className="adm adm-loading" />;
+  if (status === 'error') return <LoadError className="adm adm-loading" message={error} onRetry={check} />;
   if (status === 'out') return <Navigate to={ADMIN_BASE} replace />;
 
+  const expired = status === 'expired';
+
   return (
-    <div className="adm shell">
+    <>
+    <div className="adm shell" ref={(el) => el && (el.inert = expired)}>
       <aside className="side">
         <p className="adm-brand">Portfolio admin</p>
         <nav className="side-nav" aria-label="Admin">
@@ -52,5 +58,7 @@ export default function AdminLayout() {
         <Outlet />
       </main>
     </div>
+    {expired && <ReLogin />}
+    </>
   );
 }

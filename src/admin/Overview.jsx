@@ -1,12 +1,14 @@
 import { Link } from 'react-router-dom';
+import { Img, LoadError, Loading } from '../components.jsx';
 import { ADMIN_BASE } from '../config';
 import { formatAdded, useAdminData } from '../hooks';
 
 export default function Overview() {
-  const { data, error } = useAdminData();
+  const { data, error, reload } = useAdminData();
 
-  if (error) return <p className="note err">{error}</p>;
-  if (!data) return <p className="note">Loading…</p>;
+  if (!data) {
+    return error ? <LoadError className="note err" message={error} onRetry={reload} /> : <Loading className="note" />;
+  }
 
   const { projects, profile } = data;
   const withImage = projects.filter((p) => p.image).length;
@@ -32,6 +34,8 @@ export default function Overview() {
         </Link>
       </div>
 
+      {error && <LoadError className="note err" message={error} onRetry={reload} />}
+
       <div className="stats">
         {stats.map((s) => (
           <div className="card stat" key={s.label}>
@@ -55,7 +59,7 @@ export default function Overview() {
             <ul className="rows">
               {recent.map((p) => (
                 <li className="row" key={p.id}>
-                  <span className="thumb thumb-sm">{p.image && <img src={p.image} alt="" />}</span>
+                  <span className="thumb thumb-sm">{p.image && <Img src={p.image} alt="" />}</span>
                   <div className="row-text">
                     <strong>{p.title}</strong>
                     <span>Added {formatAdded(p.createdAt)}</span>
@@ -86,7 +90,7 @@ export default function Overview() {
           </section>
           <section className="session">
             <h2>Your session</h2>
-            <p>You stay logged in for 12 hours. Log out when you use a shared computer.</p>
+            <p>You stay logged in while you keep using the admin, for up to 7 days. After 12 hours without activity you log in again. Log out when you use a shared computer.</p>
           </section>
         </div>
       </div>

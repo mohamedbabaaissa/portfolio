@@ -1,9 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api, checkImage } from '../api';
+import { Img, LoadError, Loading } from '../components.jsx';
 import { useAdminData, useObjectUrl } from '../hooks';
 
 const blank = { title: '', description: '', link: '', tags: '' };
+
+// Names one new project, so sending it twice cannot create two.
+const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+
+const GONE = 'That project no longer exists. Any text in the form is kept: Save adds it as a new project.';
 
 const toForm = (p) => ({
   title: p.title,
@@ -15,7 +21,7 @@ const toForm = (p) => ({
 export default function Projects() {
   const { data, error, reload } = useAdminData();
   const [params, setParams] = useSearchParams();
-  const editId = Number(params.get('edit')) || null;
+  const editId = params.get('edit') || ''; // ids are text, not numbers
   const editing = useMemo(() => data?.projects.find((p) => p.id === editId) || null, [data, editId]);
 
   const [form, setForm] = useState(blank);
@@ -25,20 +31,38 @@ export default function Projects() {
   const fileInput = useRef(null);
   const preview = useObjectUrl(image);
 
+  const [deleting, setDeleting] = useState('');
+  const createKey = useRef(newKey());
+  const loadedFor = useRef(''); // which project the form currently holds
+
   // Load the project into the form when a different one is picked.
   useEffect(() => {
+    if (!data) return;
+    if (editId && !editing) {
+      // The link points at something deleted. Keep the text and switch to "new".
+      loadedFor.current = '';
+      setMessage({ type: 'err', text: GONE });
+      setParams({}, { replace: true });
+      return;
+    }
+    if (loadedFor.current === editId) return;
+    loadedFor.current = editId;
+    createKey.current = newKey();
     setForm(editing ? toForm(editing) : blank);
     setImage(null);
     if (fileInput.current) fileInput.current.value = '';
-  }, [editing?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [data, editId, editing]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (error) return <p className="note err">{error}</p>;
-  if (!data) return <p className="note">Loading…</p>;
+  if (!data) {
+    return error ? <LoadError className="note err" message={error} onRetry={reload} /> : <Loading className="note" />;
+  }
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const thumb = preview || editing?.image || '';
 
   const reset = () => {
+    loadedFor.current = '';
+    createKey.current = newKey();
     setForm(blank);
     setImage(null);
     if (fileInput.current) fileInput.current.value = '';
@@ -68,18 +92,23 @@ export default function Projects() {
     try {
       const wasEditing = Boolean(editing);
       if (editing) await api.updateProject(editing.id, body);
-      else await api.createProject(body);
-      await reload();
+      else {
+        body.append('clientKey', createKey.current);
+        await api.createProject(body);
+      }
       reset();
+      await reload();
       setMessage({ type: 'ok', text: wasEditing ? 'Project saved.' : 'Project added to your site.' });
     } catch (err) {
-      setMessage({ type: 'err', text: err.message });
+      if (editing && err.status === 404 && err.kind === 'http') await reload(); // deleted elsewhere
+      else setMessage({ type: 'err', text: err.message });
     }
     setBusy(false);
   };
 
   const remove = async (project) => {
     if (!window.confirm(`Delete "${project.title}"? This removes it from your site.`)) return;
+    setDeleting(project.id);
     try {
       await api.deleteProject(project.id);
       if (project.id === editId) reset();
@@ -88,6 +117,7 @@ export default function Projects() {
     } catch (err) {
       setMessage({ type: 'err', text: err.message });
     }
+    setDeleting('');
   };
 
   return (
@@ -99,9 +129,12 @@ export default function Projects() {
         </div>
       </div>
 
+      {error && <LoadError className="note err" message={error} onRetry={reload} />}
+
       <div className="grid projects-grid">
         <form className="card" onSubmit={save}>
           <h2>{editing ? 'Edit project' : 'Add project'}</h2>
+          <fieldset className="plain" disabled={busy}>
           <div className="field">
             <label htmlFor="p-title">Title</label>
             <input id="p-title" value={form.title} onChange={set('title')} required maxLength={120} />
@@ -121,7 +154,7 @@ export default function Projects() {
           <div className="field">
             <span className="label">Project image</span>
             <div className="drop">
-              <span className="thumb thumb-lg">{thumb && <img src={thumb} alt="" />}</span>
+              <span className="thumb thumb-lg">{thumb && <Img src={thumb} alt="" />}</span>
               <div>
                 <button className="btn btn-sm" type="button" onClick={() => fileInput.current.click()}>
                   Choose image
@@ -137,11 +170,12 @@ export default function Projects() {
               />
             </div>
           </div>
+          </fieldset>
           <div className="buttons">
             <button className="btn btn-primary" type="submit" disabled={busy}>
               {busy ? 'Saving…' : 'Save project'}
             </button>
-            <button className="btn" type="button" onClick={reset}>
+            <button className="btn" type="button" disabled={busy} onClick={reset}>
               Cancel
             </button>
           </div>
@@ -160,19 +194,24 @@ export default function Projects() {
             <ul className="rows">
               {data.projects.map((p) => (
                 <li className="row" key={p.id}>
-                  <span className="thumb thumb-md">{p.image && <img src={p.image} alt="" />}</span>
+                  <span className="thumb thumb-md">{p.image && <Img src={p.image} alt="" />}</span>
                   <div className="row-text">
                     <strong>{p.title}</strong>
                     <span className="mono">{p.tags.join(', ')}</span>
                   </div>
-                  <button className="btn btn-sm" type="button" onClick={() => {
+                  <button className="btn btn-sm" type="button" disabled={busy || Boolean(deleting)} onClick={() => {
                       setMessage({ type: '', text: '' });
                       setParams({ edit: p.id });
                     }}>
                     Edit
                   </button>
-                  <button className="btn btn-sm btn-danger" type="button" onClick={() => remove(p)}>
-                    Delete
+                  <button
+                    className="btn btn-sm btn-danger"
+                    type="button"
+                    disabled={busy || Boolean(deleting)}
+                    onClick={() => remove(p)}
+                  >
+                    {deleting === p.id ? 'Deleting…' : 'Delete'}
                   </button>
                 </li>
               ))}
