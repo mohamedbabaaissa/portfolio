@@ -202,18 +202,12 @@
   letter-spacing: -0.02em;
 }
 
-.login-side p:not(.adm-brand):not(.login-path) {
+.login-side p:not(.adm-brand) {
   max-width: 420px;
   margin-top: 18px;
   font-size: 18px;
   line-height: 1.6;
   color: #c6cbd5;
-}
-
-.login-path {
-  font: 400 13px 'IBM Plex Mono', ui-monospace, monospace;
-  color: #aeb4c0;
-  overflow-wrap: anywhere;
 }
 
 .login-main {

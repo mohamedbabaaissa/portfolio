@@ -105,7 +105,7 @@ export default function Portfolio() {
   }
 
   const { profile, projects } = state;
-  const skills = [profile.title, ...SKILLS].filter(
+  const skills = [profile.title, ...(profile.skills ?? SKILLS)].filter(
     (word, i, all) =>
       word &&
       all.findIndex((w) => w.toLowerCase() === word.toLowerCase()) === i,

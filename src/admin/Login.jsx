@@ -41,10 +41,7 @@ export default function Login() {
           <h1>Edit your site from one place.</h1>
           <p>Change your photo and info, add new projects and keep your portfolio up to date.</p>
         </div>
-        <p className="login-path">
-          {window.location.host}
-          {ADMIN_BASE}
-        </p>
+        <span aria-hidden="true" /> {/* keeps the text centred */}
       </section>
 
       <section className="login-main">

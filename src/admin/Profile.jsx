@@ -3,7 +3,7 @@ import { api, checkImage } from '../api';
 import { Img, LoadError, Loading } from '../components.jsx';
 import { useAdminData, useObjectUrl } from '../hooks';
 
-const empty = { name: '', title: '', bio: '', email: '', github: '', linkedin: '' };
+const empty = { name: '', title: '', bio: '', email: '', github: '', linkedin: '', skills: '' };
 
 export default function Profile() {
   const { data, error, reload } = useAdminData();
@@ -21,7 +21,7 @@ export default function Profile() {
     if (!data || seeded.current) return;
     seeded.current = true;
     const { photo: _photo, ...fields } = data.profile;
-    setForm({ ...empty, ...fields });
+    setForm({ ...empty, ...fields, skills: (fields.skills || []).join(', ') });
   }, [data]);
 
   if (!data) {
@@ -137,6 +137,16 @@ export default function Profile() {
                 onChange={set('linkedin')}
               />
             </div>
+          </div>
+          <div className="field">
+            <label htmlFor="skills">Skills</label>
+            <input
+              id="skills"
+              placeholder="React, Node.js, SQL"
+              value={form.skills}
+              onChange={set('skills')}
+            />
+            <p className="help">Separate with commas, up to 20. They scroll across your site under your intro.</p>
           </div>
           </fieldset>
           <div className="buttons">
