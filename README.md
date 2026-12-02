@@ -33,6 +33,10 @@ npm run build        # outputs dist/
 
 Upload `dist/` to Vercel, Netlify or any static host. Set `VITE_API_URL` (and `VITE_ADMIN_PATH`) in the host's environment before building. `vercel.json` already has the single-page-app rewrite and basic security headers; on Netlify add a `/* /index.html 200` redirect.
 
+## Fast first load
+
+`npm run build` copies the current content and images from the backend into the site (see `snapshot-plugin.js`). Visitors see that copy at once, then it is replaced by live data when the backend answers. After editing in the admin, redeploy to refresh the saved copy. If the backend cannot be reached during a build, the site still builds and loads the normal way.
+
 ## Design notes (Apple-style)
 
 - Translucent sticky nav with a hairline that appears only after you scroll.

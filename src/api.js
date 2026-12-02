@@ -1,7 +1,9 @@
+import * as saved from 'virtual:snapshot';
 import { API_URL } from './config';
 
 // The backend sends image paths like /api/img/abc.png. Point them at the backend address.
-const asset = (path) => (path ? `${API_URL}${path}` : '');
+// Pictures already copied into the site load from there, which is much faster.
+const asset = (path) => (path ? saved.images[path] || `${API_URL}${path}` : '');
 const fixProject = (p) => ({ ...p, tags: p.tags || [], image: asset(p.image) });
 const fixProfile = (p) => ({ ...p, photo: asset(p.photo) });
 const fixData = (d) => ({ profile: fixProfile(d.profile), projects: d.projects.map(fixProject) });
@@ -103,6 +105,9 @@ const json = (method, body) => ({
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify(body),
 });
+
+// The content as it was when the site was last built, or null.
+export const savedData = saved.data && isData(saved.data) ? fixData(saved.data) : null;
 
 export const api = {
   public: () => request('/api/public', isData).then(fixData),

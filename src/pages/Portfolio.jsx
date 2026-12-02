@@ -7,7 +7,7 @@ import {
   faPlus,
 } from "@fortawesome/free-solid-svg-icons";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api } from "../api";
+import { api, savedData } from "../api";
 import { Img, LoadError, Loading, useOnline } from "../components.jsx";
 import { COPY, SKILLS } from "../config";
 import { useReveal, useScrolled } from "../motion";
@@ -45,16 +45,24 @@ function setMeta(attr, key, content) {
 }
 
 export default function Portfolio() {
-  const [state, setState] = useState({ status: "loading" });
+  // Start with the saved copy, if there is one, so nobody waits for the backend.
+  const [state, setState] = useState(
+    savedData ? { status: "ready", ...savedData } : { status: "loading" },
+  );
   const rootRef = useRef(null);
   const scrolled = useScrolled();
 
   const load = useCallback(() => {
-    setState({ status: "loading" });
+    setState((s) => (s.status === "ready" ? s : { status: "loading" }));
     api
       .public()
       .then((data) => setState({ status: "ready", ...data }))
-      .catch((e) => setState({ status: "error", message: e.message }));
+      // If the saved copy is on screen, keep it.
+      .catch((e) =>
+        setState((s) =>
+          s.status === "ready" ? s : { status: "error", message: e.message },
+        ),
+      );
   }, []);
 
   useEffect(load, [load]);
@@ -79,7 +87,10 @@ export default function Portfolio() {
   }, [state.profile]);
 
   // Hooks must run before any early return.
-  useReveal(rootRef, [state.status, state.projects?.length]);
+  useReveal(rootRef, [
+    state.status,
+    state.projects?.map((p) => p.id).join(),
+  ]);
 
   if (state.status === "loading")
     return <Loading className="pub pub-status" />;
